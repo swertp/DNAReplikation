@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interaktive DNA-Replikation</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            color: #2c3e50;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .instructions {
+            background-color: #e8f4f8;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        /* DNA Styling */
+        .dna-container {
+            position: relative;
+            margin: 40px 0;
+            height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 1s ease-in-out;
+        }
+        .strand {
+            display: flex;
+            gap: 5px;
+            transition: transform 1s ease-in-out;
+        }
+        .top-strand {
+            margin-bottom: 5px;
+        }
+        .bottom-strand {
+            margin-top: 5px;
+        }
+        .base {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 18px;
+            color: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .base.empty {
+            background-color: #e0e0e0;
+            color: #a0a0a0;
+            border: 2px dashed #999;
+            box-shadow: none;
+        }
+        /* Farben für die Basen */
+        .base-A { background-color: #e74c3c; } /* Adenin - Rot */
+        .base-T { background-color: #f1c40f; color: #333; } /* Thymin - Gelb */
+        .base-C { background-color: #3498db; } /* Cytosin - Blau */
+        .base-G { background-color: #2ecc71; } /* Guanin - Grün */
+        
+        /* Controls */
+        .controls {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            margin: 5px;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-enzyme {
+            background-color: #9b59b6;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .btn-base {
+            font-weight: bold;
+            color: white;
+            width: 60px;
+        }
+        
+        #message {
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 15px;
+            height: 24px;
+        }
+        .success { color: #2ecc71; }
+        .error { color: #e74c3c; }
+
+        /* Animation Classes */
+        .unzipped .top-strand { transform: translateY(-40px); }
+        .unzipped .bottom-strand { transform: translateY(40px); }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Interaktive DNA-Replikation</h1>
+    
+    <div class="instructions">
+        <strong>Aufgabe:</strong><br>
+        1. Nutze das Enzym <strong>Helikase</strong>, um den DNA-Doppelstrang zu öffnen (Wasserstoffbrückenbindungen trennen).<br>
+        2. Schlüpfe in die Rolle der <strong>DNA-Polymerase</strong> und baue den komplementären Strang auf. Ordne die passenden Nukleotide zu (A-T und C-G).
+    </div>
+
+    <div class="dna-container" id="dnaContainer">
+        <div class="strand top-strand" id="topStrand"></div>
+        <div class="strand bottom-strand" id="bottomStrand"></div>
+    </div>
+
+    <div id="message">Klicke auf die Helikase, um zu starten!</div>
+
+    <div class="controls">
+        <div id="helicaseControl">
+            <button class="btn-enzyme" id="btnHelicase">✂️ Helikase einsetzen</button>
+        </div>
+        
+        <div id="polymeraseControl" class="hidden">
+            <h3>DNA-Polymerase aktiv: Füge die nächste Base hinzu!</h3>
+            <button class="btn-base base-A" data-base="A">A</button>
+            <button class="btn-base base-T" data-base="T">T</button>
+            <button class="btn-base base-C" data-base="C">C</button>
+            <button class="btn-base base-G" data-base="G">G</button>
+        </div>
+        
+        <div id="restartControl" class="hidden" style="margin-top: 20px;">
+            <button id="btnRestart" style="background-color: #34495e; color: white;">🔄 Simulation neustarten</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Sobald die Seite geladen ist, wird das Skript ausgeführt
+    document.addEventListener("DOMContentLoaded", () => {
+        
+        const originalSequence = ['A', 'T', 'G', 'C', 'C', 'A', 'T', 'G', 'A'];
+        
+        let isUnzipped = false;
+        let currentIndex = 0;
+
+        const topStrandEl = document.getElementById('topStrand');
+        const bottomStrandEl = document.getElementById('bottomStrand');
+        const dnaContainer = document.getElementById('dnaContainer');
+        const messageEl = document.getElementById('message');
+        const helicaseControl = document.getElementById('helicaseControl');
+        const polymeraseControl = document.getElementById('polymeraseControl');
+        const restartControl = document.getElementById('restartControl');
+        
+        const btnHelicase = document.getElementById('btnHelicase');
+        const btnRestart = document.getElementById('btnRestart');
+        const baseButtons = document.querySelectorAll('.btn-base');
+
+        function getComplementaryBase(base) {
+            switch(base) {
+                case 'A': return 'T';
+                case 'T': return 'A';
+                case 'C': return 'G';
+                case 'G': return 'C';
+                default: return '';
+            }
+        }
+
+        function initDNA() {
+            topStrandEl.innerHTML = '';
+            bottomStrandEl.innerHTML = '';
+            dnaContainer.classList.remove('unzipped');
+            
+            isUnzipped = false;
+            currentIndex = 0;
+            
+            helicaseControl.classList.remove('hidden');
+            polymeraseControl.classList.add('hidden');
+            restartControl.classList.add('hidden');
+            showMessage('Klicke auf die Helikase, um zu starten!', '');
+
+            originalSequence.forEach((base) => {
+                const topBase = document.createElement('div');
+                topBase.className = `base base-${base}`;
+                topBase.innerText = base;
+                topStrandEl.appendChild(topBase);
+
+                const bottomBase = document.createElement('div');
+                bottomBase.className = `base base-${getComplementaryBase(base)}`;
+                bottomBase.innerText = getComplementaryBase(base);
+                bottomStrandEl.appendChild(bottomBase);
+            });
+        }
+
+        function useHelicase() {
+            isUnzipped = true;
+            dnaContainer.classList.add('unzipped');
+            
+            setTimeout(() => {
+                bottomStrandEl.innerHTML = '';
+                originalSequence.forEach((_, index) => {
+                    const emptySlot = document.createElement('div');
+                    emptySlot.className = 'base empty';
+                    emptySlot.id = `slot-${index}`;
+                    emptySlot.innerText = '?';
+                    bottomStrandEl.appendChild(emptySlot);
+                });
+                
+                helicaseControl.classList.add('hidden');
+                polymeraseControl.classList.remove('hidden');
+                showMessage('DNA geöffnet! Baue nun den unteren Strang nach.', 'success');
+                highlightCurrentSlot();
+            }, 1000);
+        }
+
+        function highlightCurrentSlot() {
+            if(currentIndex < originalSequence.length) {
+                const currentSlot = document.getElementById(`slot-${currentIndex}`);
+                currentSlot.style.borderColor = '#e74c3c';
+                currentSlot.style.borderWidth = '3px';
+            }
+        }
+
+        function addBase(selectedBase) {
+            if (!isUnzipped) return;
+
+            const targetBase = originalSequence[currentIndex];
+            const correctComplement = getComplementaryBase(targetBase);
+
+            if (selectedBase === correctComplement) {
+                const slot = document.getElementById(`slot-${currentIndex}`);
+                slot.className = `base base-${selectedBase}`;
+                slot.innerText = selectedBase;
+                slot.style.borderWidth = '0'; 
+                
+                showMessage('Richtig! Die Basen paaren sich.', 'success');
+                currentIndex++;
+
+                if (currentIndex < originalSequence.length) {
+                    highlightCurrentSlot();
+                } else {
+                    polymeraseControl.classList.add('hidden');
+                    restartControl.classList.remove('hidden');
+                    dnaContainer.classList.remove('unzipped');
